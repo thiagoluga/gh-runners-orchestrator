@@ -199,6 +199,26 @@ internal sealed class OrchestratorOptionsValidator : IValidateOptions<Orchestrat
             errors.Add("A coordinator takes its slots from its agents: leave Orchestrator:Slots, Host and PoolHosts empty.");
         }
 
+        ValidateAgents(options, errors);
+
+        if (options.AgentPort is < 1 or > 65535)
+        {
+            errors.Add("Orchestrator:AgentPort must be a TCP port.");
+        }
+
+        if (string.IsNullOrWhiteSpace(options.AgentHost) || options.AgentHost.Any(c => char.IsWhiteSpace(c) || c is '/' or '?' or '#' or '@'))
+        {
+            errors.Add("Orchestrator:AgentHost must be a host name, an address, + or *.");
+        }
+
+        if (options.AgentStaleAfter < TimeSpan.FromSeconds(10) || options.AgentCommandTimeout < TimeSpan.FromSeconds(10))
+        {
+            errors.Add("Orchestrator:AgentStaleAfter and AgentCommandTimeout must be at least 10 seconds.");
+        }
+    }
+
+    private static void ValidateAgents(OrchestratorOptions options, List<string> errors)
+    {
         var agents = options.Agents;
         if (agents.Count == 0)
         {
@@ -224,21 +244,6 @@ internal sealed class OrchestratorOptionsValidator : IValidateOptions<Orchestrat
             || agents.Select(a => a.TokenSha256).Distinct(StringComparer.Ordinal).Count() != agents.Count)
         {
             errors.Add("Every agent needs its own TokenSha256: 64 lower-case hex digits.");
-        }
-
-        if (options.AgentPort is < 1 or > 65535)
-        {
-            errors.Add("Orchestrator:AgentPort must be a TCP port.");
-        }
-
-        if (string.IsNullOrWhiteSpace(options.AgentHost) || options.AgentHost.Any(c => char.IsWhiteSpace(c) || c is '/' or '?' or '#' or '@'))
-        {
-            errors.Add("Orchestrator:AgentHost must be a host name, an address, + or *.");
-        }
-
-        if (options.AgentStaleAfter < TimeSpan.FromSeconds(10) || options.AgentCommandTimeout < TimeSpan.FromSeconds(10))
-        {
-            errors.Add("Orchestrator:AgentStaleAfter and AgentCommandTimeout must be at least 10 seconds.");
         }
     }
 

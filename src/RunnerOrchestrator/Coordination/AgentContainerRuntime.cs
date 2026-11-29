@@ -47,7 +47,8 @@ internal sealed class AgentContainerRuntime(AgentRegistry registry) : IContainer
     {
         ArgumentNullException.ThrowIfNull(label);
         var at = label.IndexOf('=', StringComparison.Ordinal);
-        var (key, value) = at < 0 ? (label, (string?)null) : (label[..at], label[(at + 1)..]);
+        var key = at < 0 ? label : label[..at];
+        string? value = at < 0 ? null : label[(at + 1)..];
         var list = new List<ContainerSummary>();
         foreach (var (host, report) in registry.View.Hosts)
         {

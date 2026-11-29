@@ -76,12 +76,10 @@ internal sealed class AgentRegistry
             agent.LastSeen = _time.GetUtcNow();
             agent.Slots = [.. slots];
             agent.Containers = [.. containers];
-            foreach (var result in request.Results ?? [])
+            foreach (var result in (request.Results ?? []).Where(r => agent.InFlight.ContainsKey(r.CommandId)))
             {
-                if (agent.InFlight.Remove(result.CommandId, out var waiting))
-                {
-                    waiting.TrySetResult(Truncate(result));
-                }
+                agent.InFlight.Remove(result.CommandId, out var waiting);
+                waiting!.TrySetResult(Truncate(result));
             }
 
             var commands = new List<AgentCommand>();
@@ -303,4 +301,19 @@ internal sealed record AgentView(IReadOnlyDictionary<string, AgentReport> Hosts)
 }
 
 /// <summary>An agent report that breaks a rule; the message is short and holds no input.</summary>
-internal sealed class AgentReportException(string message) : Exception(message);
+public sealed class AgentReportException : Exception
+{
+    public AgentReportException()
+    {
+    }
+
+    public AgentReportException(string message)
+        : base(message)
+    {
+    }
+
+    public AgentReportException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}

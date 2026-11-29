@@ -91,7 +91,8 @@ public sealed class CoordinatorTests
     [InlineData("POST", AgentEndpoint.SyncPath, "Basic " + TokenA, 401)]
     public async Task Endpoint_RefusesWrongRequests(string method, string path, string? authorization, int code)
     {
-        var (status, _, _) = await Endpoint().HandleAsync(method, path, authorization, 2, Body("{}"), TestContext.Current.CancellationToken);
+        using var requestBody = Body("{}");
+        var (status, _, _) = await Endpoint().HandleAsync(method, path, authorization, 2, requestBody, TestContext.Current.CancellationToken);
 
         status.Should().Be(code);
     }
@@ -99,7 +100,7 @@ public sealed class CoordinatorTests
     [Fact]
     public async Task Endpoint_RefusesABodyOverTheLimit()
     {
-        var big = new MemoryStream(new byte[AgentEndpoint.MaxBodyBytes + 1]);
+        using var big = new MemoryStream(new byte[AgentEndpoint.MaxBodyBytes + 1]);
 
         var (declared, _, _) = await Endpoint().HandleAsync("POST", AgentEndpoint.SyncPath, "Bearer " + TokenA, big.Length, big, TestContext.Current.CancellationToken);
         big.Position = 0;
@@ -112,7 +113,8 @@ public sealed class CoordinatorTests
     [Fact]
     public async Task Endpoint_RefusesInvalidJson()
     {
-        var (status, _, _) = await Endpoint().HandleAsync("POST", AgentEndpoint.SyncPath, "Bearer " + TokenA, null, Body("{not json"), TestContext.Current.CancellationToken);
+        using var requestBody = Body("{not json");
+        var (status, _, _) = await Endpoint().HandleAsync("POST", AgentEndpoint.SyncPath, "Bearer " + TokenA, null, requestBody, TestContext.Current.CancellationToken);
 
         status.Should().Be(400);
     }
@@ -123,7 +125,8 @@ public sealed class CoordinatorTests
         var endpoint = Endpoint();
         var report = JsonSerializer.Serialize(new AgentSyncRequest([new AgentSlot("slot-1", "0-4", "16g")], [], []), AgentJsonContext.Default.AgentSyncRequest);
 
-        var (status, contentType, body) = await endpoint.HandleAsync("POST", AgentEndpoint.SyncPath, "Bearer " + TokenB, null, Body(report), TestContext.Current.CancellationToken);
+        using var requestBody = Body(report);
+        var (status, contentType, body) = await endpoint.HandleAsync("POST", AgentEndpoint.SyncPath, "Bearer " + TokenB, null, requestBody, TestContext.Current.CancellationToken);
 
         status.Should().Be(200);
         contentType.Should().StartWith("application/json");
@@ -140,11 +143,46 @@ public sealed class CoordinatorTests
             []), AgentJsonContext.Default.AgentSyncRequest);
         var logger = new ListLogger<AgentEndpoint>();
 
-        var (status, _, _) = await Endpoint(logger).HandleAsync("POST", AgentEndpoint.SyncPath, "Bearer " + TokenA, null, Body(report), TestContext.Current.CancellationToken);
+        using var requestBody = Body(report);
+        var (status, _, _) = await Endpoint(logger).HandleAsync("POST", AgentEndpoint.SyncPath, "Bearer " + TokenA, null, requestBody, TestContext.Current.CancellationToken);
 
         status.Should().Be(422);
         _registry.Freeze().Hosts.Should().BeEmpty();
         logger.AllText.Should().Contain("Report of agent host-a refused: container of a runner of another host");
+    }
+
+    [Fact]
+    public async Task Listener_AnswersASyncOverHttpAndStopsWithTheHost()
+    {
+        var options = _options.Value;
+        options.AgentPort = FreePort();
+        // Windows (http.sys) only lets a non-administrator listen on localhost.
+        options.AgentHost = OperatingSystem.IsWindows() ? "localhost" : "+";
+        var logger = new ListLogger<AgentEndpoint>();
+        using var endpoint = Endpoint(logger);
+        var cancellation = TestContext.Current.CancellationToken;
+
+        await endpoint.StartAsync(cancellation);
+        try
+        {
+            (await endpoint.Listening.WaitAsync(TimeSpan.FromSeconds(10), cancellation)).Should().BeTrue();
+            using var client = new HttpClient { BaseAddress = new Uri(OperatingSystem.IsWindows() ? $"http://localhost:{options.AgentPort}/" : $"http://127.0.0.1:{options.AgentPort}/") };
+            using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(AgentEndpoint.SyncPath.TrimStart('/'), UriKind.Relative))
+            {
+                Content = new StringContent(JsonSerializer.Serialize(new AgentSyncRequest([new AgentSlot("slot-1", "0-4", "16g")], [], []), AgentJsonContext.Default.AgentSyncRequest), Encoding.UTF8, "application/json"),
+            };
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", TokenA);
+            using var response = await client.SendAsync(request, cancellation);
+
+            response.StatusCode.Should().Be(System.Net.HttpStatusCode.OK);
+            response.Headers.CacheControl!.NoStore.Should().BeTrue();
+            _registry.Freeze().Hosts.Keys.Should().Equal("host-a");
+            logger.AllText.Should().Contain($"listening on port {options.AgentPort}");
+        }
+        finally
+        {
+            await endpoint.StopAsync(cancellation);
+        }
     }
 
     [Fact]
@@ -320,11 +358,10 @@ public sealed class CoordinatorTests
         var runtime = new AgentContainerRuntime(_registry);
         var topology = new AgentTopology(_registry);
         return new PoolCycle(
-            new PoolBoundaries(runtime, _api, _time, new PoolStatus()),
+            new PoolBoundaries(runtime, _api, _time, new PoolStatus(), topology),
             new DemandPoller(_api, _options),
             new RepositoryGuard(_api, _options, new ListLogger<RepositoryGuard>()),
             new RunnerLauncher(_api, runtime, topology, _options, _time, _launcherLogger),
-            topology,
             _options,
             _repositories,
             _cycleLogger);
@@ -368,6 +405,13 @@ public sealed class CoordinatorTests
             [ManagedLabels.RunnerName] = runnerName,
         },
         0, null, null);
+
+    private static int FreePort()
+    {
+        using var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        probe.Start();
+        return ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
+    }
 
     private static MemoryStream Body(string text) => new(Encoding.UTF8.GetBytes(text));
 

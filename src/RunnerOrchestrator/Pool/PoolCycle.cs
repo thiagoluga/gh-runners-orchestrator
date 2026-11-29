@@ -18,12 +18,12 @@ internal sealed partial class PoolCycle(
     DemandPoller poller,
     RepositoryGuard guard,
     RunnerLauncher launcher,
-    IPoolTopology topology,
     IOptions<OrchestratorOptions> options,
     IOptionsMonitor<RepositoryListOptions> repositories,
     ILogger<PoolCycle> logger)
 {
     private readonly PoolStatus status = boundaries.Status;
+    private readonly IPoolTopology topology = boundaries.Topology;
 
     /// <summary>
     /// A launch creates and starts within seconds; a container still only created after this

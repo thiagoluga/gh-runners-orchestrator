@@ -405,11 +405,10 @@ public sealed class PoolCycleTests
     {
         var time = _time;
         return new PoolCycle(
-            new PoolBoundaries(runtime, _api, time, Status),
+            new PoolBoundaries(runtime, _api, time, Status, topology),
             new DemandPoller(_api, options),
             new RepositoryGuard(_api, options, new ListLogger<RepositoryGuard>()),
             new RunnerLauncher(_api, runtime, topology, options, time, new ListLogger<RunnerLauncher>()),
-            topology,
             options,
             _repositories,
             _logger);
