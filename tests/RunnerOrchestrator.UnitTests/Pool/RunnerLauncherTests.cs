@@ -79,5 +79,9 @@ public sealed class RunnerLauncherTests
         await _runtime.DidNotReceiveWithAnyArgs().CreateAsync(default!, TestContext.Current.CancellationToken);
     }
 
-    private RunnerLauncher Create() => new(_api, _runtime, TestOptions.Wrap(TestOptions.Orchestrator()), _time, _logger);
+    private RunnerLauncher Create()
+    {
+        var options = TestOptions.Wrap(TestOptions.Orchestrator());
+        return new(_api, _runtime, new PoolHosts(options), options, _time, _logger);
+    }
 }

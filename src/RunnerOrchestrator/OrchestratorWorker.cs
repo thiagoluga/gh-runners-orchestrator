@@ -10,6 +10,7 @@ namespace RunnerOrchestrator;
 internal sealed partial class OrchestratorWorker(
     PoolCycle cycle,
     PoolStatus status,
+    IPoolTopology topology,
     IOptions<OrchestratorOptions> options,
     TimeProvider time,
     ILogger<OrchestratorWorker> logger) : BackgroundService
@@ -17,7 +18,8 @@ internal sealed partial class OrchestratorWorker(
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var interval = options.Value.PollInterval;
-        LogStarting(logger, interval, options.Value.Slots.Count, string.IsNullOrEmpty(options.Value.Host) ? "a single host" : $"host {options.Value.Host} of {string.Join(", ", options.Value.PoolHosts)}");
+        var pool = topology.Describe();
+        LogStarting(logger, interval, options.Value.Mode, pool);
         using var timer = new PeriodicTimer(interval, time);
         do
         {
@@ -35,8 +37,8 @@ internal sealed partial class OrchestratorWorker(
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Orchestrator polling every {Interval} with {Slots} slots on {Pool}")]
-    private static partial void LogStarting(ILogger logger, TimeSpan interval, int slots, string pool);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Orchestrator polling every {Interval} as {Mode} on {Pool}")]
+    private static partial void LogStarting(ILogger logger, TimeSpan interval, OrchestratorMode mode, string pool);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Cycle failed; the next one runs on schedule")]
     private static partial void LogCycleFailed(ILogger logger, Exception exception);

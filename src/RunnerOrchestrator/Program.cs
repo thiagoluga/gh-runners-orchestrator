@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using RunnerOrchestrator;
 using RunnerOrchestrator.Configuration;
+using RunnerOrchestrator.Coordination;
 using RunnerOrchestrator.Docker;
 using RunnerOrchestrator.GitHub;
 using RunnerOrchestrator.Pool;
@@ -36,7 +37,22 @@ builder.Services.AddOptions<RepositoryListOptions>().Bind(builder.Configuration)
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton(sp => GitHubHttp.CreateClient(sp.GetRequiredService<IOptions<OrchestratorOptions>>().Value.EffectiveApps().First().ApiBaseUrl));
 builder.Services.AddSingleton<IGitHubRunnerApi, InstallationRouter>();
-builder.Services.AddSingleton<IContainerRuntime>(sp => DockerEngineClient.ForSocket(sp.GetRequiredService<IOptions<OrchestratorOptions>>().Value.DockerSocket));
+// The mode is read before the options are validated; the validator then checks the rest.
+var mode = builder.Configuration.GetValue($"{OrchestratorOptions.SectionName}:{nameof(OrchestratorOptions.Mode)}", OrchestratorMode.Standalone);
+if (mode == OrchestratorMode.Coordinator)
+{
+    // No Docker socket: every container operation is a command to an agent (ADR 0009).
+    builder.Services.AddSingleton<AgentRegistry>();
+    builder.Services.AddSingleton<IContainerRuntime, AgentContainerRuntime>();
+    builder.Services.AddSingleton<IPoolTopology, AgentTopology>();
+    builder.Services.AddHostedService<AgentEndpoint>();
+}
+else
+{
+    builder.Services.AddSingleton<IContainerRuntime>(sp => DockerEngineClient.ForSocket(sp.GetRequiredService<IOptions<OrchestratorOptions>>().Value.DockerSocket));
+    builder.Services.AddSingleton<IPoolTopology>(sp => new PoolHosts(sp.GetRequiredService<IOptions<OrchestratorOptions>>()));
+}
+
 builder.Services.AddSingleton<PoolBoundaries>();
 builder.Services.AddSingleton<DemandPoller>();
 builder.Services.AddSingleton<RepositoryGuard>();

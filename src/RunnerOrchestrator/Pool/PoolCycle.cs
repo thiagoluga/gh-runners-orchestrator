@@ -23,14 +23,13 @@ internal sealed partial class PoolCycle(
     ILogger<PoolCycle> logger)
 {
     private readonly PoolStatus status = boundaries.Status;
+    private readonly IPoolTopology topology = boundaries.Topology;
 
     /// <summary>
     /// A launch creates and starts within seconds; a container still only created after this
     /// never started. Also the grace before a container whose runner is missing becomes a suspect.
     /// </summary>
     public static readonly TimeSpan StuckCreatedAfter = TimeSpan.FromMinutes(2);
-
-    private readonly PoolHosts _hosts = new(options);
 
     /// <summary>When this host first saw each queued job; jobs no longer queued are dropped every cycle.</summary>
     private Dictionary<long, DateTimeOffset> _firstSeenQueued = [];
@@ -39,6 +38,8 @@ internal sealed partial class PoolCycle(
 
     public async Task RunOnceAsync(CancellationToken cancellationToken)
     {
+        topology.Refresh();
+        var slots = topology.Slots;
         var containers = await boundaries.Runtime.ListByLabelAsync(ManagedLabels.ManagedFilter, cancellationToken).ConfigureAwait(false);
         var (live, finishedRemoved) = await ReadContainersAsync(containers, cancellationToken).ConfigureAwait(false);
 
@@ -46,7 +47,7 @@ internal sealed partial class PoolCycle(
         status.RateLimited(rateLimit is { IsLow: true });
         if (rateLimit is { IsLow: true })
         {
-            status.SlotsObserved(options.Value.Slots.Count, OccupiedSlots(containers, finishedRemoved));
+            status.SlotsObserved(slots.Count, OccupiedSlots(containers, finishedRemoved));
             LogBackingOff(logger, rateLimit.Remaining, rateLimit.Limit, rateLimit.ResetsAt);
             return;
         }
@@ -60,7 +61,7 @@ internal sealed partial class PoolCycle(
             .ToList();
         var runners = await ReadRunnersAsync(watched, cancellationToken).ConfigureAwait(false);
 
-        var lifecycle = LifecyclePlanner.Plan(boundaries.Time.GetUtcNow(), live, runners, _suspects, settings.IdleRunnerTimeout, StuckCreatedAfter, _hosts.IsOwn);
+        var lifecycle = LifecyclePlanner.Plan(boundaries.Time.GetUtcNow(), live, runners, _suspects, settings.IdleRunnerTimeout, StuckCreatedAfter, topology.IsOwn);
         _suspects = lifecycle.Suspects;
         var removed = await ApplyLifecycleAsync(lifecycle, runners, cancellationToken).ConfigureAwait(false);
         live.RemoveAll(c => removed.Contains(c.ContainerId));
@@ -91,8 +92,7 @@ internal sealed partial class PoolCycle(
         }
 
         _firstSeenQueued = seenThisCycle;
-        var slots = settings.Slots;
-        var pool = BuildPool(containers, live, removed, finishedRemoved);
+        var pool = BuildPool(slots, containers, live, removed, finishedRemoved);
         status.Blocked(pool is null);
         if (pool is null)
         {
@@ -165,10 +165,9 @@ internal sealed partial class PoolCycle(
         return (live, finishedRemoved);
     }
 
-    private List<PoolContainer>? BuildPool(IReadOnlyList<ContainerSummary> containers,
+    private List<PoolContainer>? BuildPool(IReadOnlyList<SlotOptions> slots, IReadOnlyList<ContainerSummary> containers,
         List<ManagedRunner> live, HashSet<string> removed, HashSet<string> finishedRemoved)
     {
-        var slots = options.Value.Slots;
         var pool = live.Select(c => new PoolContainer(c.Repository, c.Slot)).ToList();
         // Even an ambiguous container reserves its labelled slot until an operator resolves it.
         foreach (var container in containers.Where(c => !removed.Contains(c.Id) && !finishedRemoved.Contains(c.Id)))
@@ -284,14 +283,14 @@ internal sealed partial class PoolCycle(
         var registered = runners.TryGetValue(repository.Name, out var list) ? list : [];
         var busy = registered.Where(r => r.Busy).Select(r => r.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var waiting = live.Count(c => c.Repository == repository.Name && !busy.Contains(c.RunnerName));
-        if (!_hosts.IsMultiHost)
+        if (!topology.IsMultiHost)
         {
             return new RepositoryDemand(repository.Name, queued.Count, waiting, repository.MaxConcurrent, queued.OldestQueuedAt);
         }
 
         // Another host's runner counts once it is online: an offline one is either starting or
         // left by a crash, and only its own host can tell which (ADR 0013).
-        var foreign = registered.Where(r => _hosts.IsForeign(r.Name) && string.Equals(r.Status, "online", StringComparison.OrdinalIgnoreCase)).ToList();
+        var foreign = registered.Where(r => topology.IsForeign(r.Name) && string.Equals(r.Status, "online", StringComparison.OrdinalIgnoreCase)).ToList();
         var covered = waiting + foreign.Count(r => !r.Busy);
         var now = boundaries.Time.GetUtcNow();
         foreach (var id in queued.Jobs.Select(job => job.Id))
@@ -303,7 +302,7 @@ internal sealed partial class PoolCycle(
             .OrderBy(j => j.CreatedAt ?? DateTimeOffset.MaxValue)
             .ThenBy(j => j.Id)
             .Skip(covered)
-            .Count(j => _hosts.MayServe(j, seenThisCycle[j.Id], now));
+            .Count(j => topology.MayServe(j, seenThisCycle[j.Id], now));
         return new RepositoryDemand(repository.Name, queued.Count, waiting, repository.MaxConcurrent, queued.OldestQueuedAt, claimable, foreign.Count);
     }
 

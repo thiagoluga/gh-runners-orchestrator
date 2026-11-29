@@ -12,6 +12,11 @@ versions follow [Semantic Versioning](https://semver.org/) from the first releas
 
 ### Added
 
+- Coordinator mode (ADR 0009, part 1): `"Mode": "Coordinator"` plans for the slots of
+  connected agents and sends `start-runner` and `remove` commands through the agent API
+  (`POST /agent/v1/sync`, one bearer token per host, untrusted reports refused whole). No
+  Docker socket and no slots of its own; the agent itself follows.
+
 - Runbook and scripts to add a runner host: `deploy/hyperv/New-RunnerVm.ps1` creates the
   Hyper-V VM, `deploy/host/Add-RunnerHost.ps1` sets it up (`setup-host.sh`), copies the
   settings and App keys host to host and joins it to every host's `PoolHosts`.
