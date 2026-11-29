@@ -1,10 +1,11 @@
 # 0013. Run one peer orchestrator per host, sharing the pool label
 
-- Status: Accepted
+- Status: Accepted; to be superseded by [0009](0009-central-controller-and-host-agents.md)
+  (revised 2026-11-29) once the coordinator serves the pool
 - Date: 2026-11-28
 - Deciders: Thiago Lugarini
-- Defers: [0009](0009-central-controller-and-host-agents.md) (stays Proposed for a later
-  web interface or more hosts); supersedes its point 6 (one label per host).
+- Deferred: [0009](0009-central-controller-and-host-agents.md) as first proposed; superseded
+  its point 6 (one label per host).
 
 ## Context
 

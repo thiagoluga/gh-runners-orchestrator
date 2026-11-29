@@ -13,7 +13,7 @@ A decision recorded here is not reopened without a new ADR that supersedes it. C
 | [0006](0006-security-model.md) | Only the maintainer's private repositories, on a host that holds nothing else | Accepted |
 | [0007](0007-branching-and-delivery.md) | `main` only, pull requests for everything, grouped per phase | Accepted |
 | [0008](0008-portable-deployment.md) | Container image for any Linux Docker Engine host | Accepted |
-| [0009](0009-central-controller-and-host-agents.md) | Central controller on the production VPS, outbound agents on runner hosts | Proposed |
+| [0009](0009-central-controller-and-host-agents.md) | Central coordinator with a web interface behind a Cloudflare Tunnel, outbound agents on runner hosts | Accepted |
 | [0010](0010-agent-compatible-contribution-workflow.md) | Codex and Claude entry points, explicit documentation PR checks | Accepted |
 | [0011](0011-multiple-account-installations.md) | One global pool with independently authenticated trusted account installations | Accepted |
 | [0012](0012-multiple-github-apps.md) | Configurable private GitHub App registry sharing one global pool | Accepted |

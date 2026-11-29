@@ -9,8 +9,10 @@ An orchestrator of ephemeral GitHub Actions runners: one container per job, a fi
 of slots shared by **private** repositories in explicitly authorized accounts trusted by
 the maintainer on one Linux Docker Engine
 host, or on several such hosts with one peer orchestrator each
-([ADR 0013](../adr/0013-peer-orchestrators-on-several-hosts.md)). Out of scope until an ADR
-says otherwise: web UI, Kubernetes, a central controller, public
+([ADR 0013](../adr/0013-peer-orchestrators-on-several-hosts.md)). Planned next: a central
+coordinator with a web interface and an agent per host
+([ADR 0009](../adr/0009-central-controller-and-host-agents.md)). Out of scope until an ADR
+says otherwise: Kubernetes, public
 or untrusted third-party repositories, autoscaling of hosts. See
 [ADR 0011](../adr/0011-multiple-account-installations.md) for account authorization.
 
