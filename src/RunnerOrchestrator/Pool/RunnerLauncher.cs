@@ -17,6 +17,7 @@ namespace RunnerOrchestrator.Pool;
 internal sealed partial class RunnerLauncher(
     IGitHubRunnerApi api,
     IContainerRuntime runtime,
+    IPoolTopology topology,
     IOptions<OrchestratorOptions> options,
     TimeProvider time,
     ILogger<RunnerLauncher> logger)
@@ -40,7 +41,8 @@ internal sealed partial class RunnerLauncher(
 
         await runtime.EnsureImageAsync(settings.RunnerImage, cancellationToken).ConfigureAwait(false);
 
-        var name = CreateRunnerName(PoolHosts.NamePrefixFor(settings), repository, slot.Name, RandomNumberGenerator.GetHexString(8, lowercase: true));
+        var placement = topology.Place(slot);
+        var name = CreateRunnerName(placement.NamePrefix, repository, placement.SlotName, RandomNumberGenerator.GetHexString(8, lowercase: true));
         var jit = await api.GenerateJitConfigAsync(repository, name, ServedLabels.For(settings.RunnerLabels), cancellationToken).ConfigureAwait(false);
         string? containerId = null;
         try
@@ -54,9 +56,9 @@ internal sealed partial class RunnerLauncher(
                 [ManagedLabels.RunnerId] = jit.RunnerId.ToString(CultureInfo.InvariantCulture),
                 [ManagedLabels.CreatedAt] = time.GetUtcNow().ToString("O", CultureInfo.InvariantCulture),
             };
-            if (!string.IsNullOrEmpty(settings.Host))
+            if (!string.IsNullOrEmpty(placement.Host))
             {
-                labels[ManagedLabels.Host] = settings.Host;
+                labels[ManagedLabels.Host] = placement.Host;
             }
             if (api.GetAppId(repository) is { } appId)
             {

@@ -69,4 +69,21 @@ public sealed class OrchestratorOptions
 
     /// <summary>A queued job owned by another host may be served here after waiting this long (ADR 0013).</summary>
     public TimeSpan TakeOverAfter { get; set; } = TimeSpan.FromMinutes(1);
+
+    public OrchestratorMode Mode { get; set; } = OrchestratorMode.Standalone;
+
+    /// <summary>The agents a coordinator serves, in the same order every time (ADR 0009).</summary>
+    public IList<AgentOptions> Agents { get; } = [];
+
+    /// <summary>Port of the coordinator's agent API; reached only through the tunnel.</summary>
+    public int AgentPort { get; set; } = 8080;
+
+    /// <summary>Host part of the agent API's listen prefix, like <see cref="StatusHost"/>.</summary>
+    public string AgentHost { get; set; } = "+";
+
+    /// <summary>An agent that has not synced for this long has no slots in the plan.</summary>
+    public TimeSpan AgentStaleAfter { get; set; } = TimeSpan.FromSeconds(30);
+
+    /// <summary>How long the coordinator waits for an agent to carry out one command.</summary>
+    public TimeSpan AgentCommandTimeout { get; set; } = TimeSpan.FromSeconds(30);
 }

@@ -9,7 +9,7 @@ namespace RunnerOrchestrator.Pool;
 /// share one pool label (ADR 0013). With no <c>PoolHosts</c> every <c>orch-</c> runner is this
 /// host's and every job may be served here, as with one host.
 /// </summary>
-internal sealed class PoolHosts
+internal sealed class PoolHosts : IPoolTopology
 {
     public const string RunnerPrefix = "orch-";
 
@@ -22,9 +22,12 @@ internal sealed class PoolHosts
     private readonly IReadOnlyList<string> _longestFirst;
     private readonly TimeSpan _takeOverAfter;
 
+    private readonly IReadOnlyList<SlotOptions> _slots;
+
     public PoolHosts(IOptions<OrchestratorOptions> options)
         : this(options.Value.Host, [.. options.Value.PoolHosts], options.Value.TakeOverAfter)
     {
+        _slots = [.. options.Value.Slots];
     }
 
     public PoolHosts(string self, IReadOnlyList<string> hosts, TimeSpan takeOverAfter)
@@ -33,7 +36,23 @@ internal sealed class PoolHosts
         _hosts = hosts;
         _longestFirst = [.. hosts.OrderByDescending(h => h.Length)];
         _takeOverAfter = takeOverAfter;
+        _slots = [];
     }
+
+    public IReadOnlyList<SlotOptions> Slots => _slots;
+
+    public void Refresh()
+    {
+        // The slots come from the configuration, which needs a restart to change.
+    }
+
+    public SlotPlacement Place(SlotOptions slot)
+    {
+        ArgumentNullException.ThrowIfNull(slot);
+        return new SlotPlacement(NamePrefix, slot.Name, Self);
+    }
+
+    public string Describe() => IsMultiHost ? $"host {Self} of {string.Join(", ", _hosts)}" : "a single host";
 
     /// <summary>This host's name; empty with one host.</summary>
     public string Self { get; }

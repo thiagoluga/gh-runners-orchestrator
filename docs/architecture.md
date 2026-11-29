@@ -96,6 +96,46 @@ migration and rollback. Tokens, ETags and rate budgets are isolated per installa
 The App id is not secret. The private key path points at a file; the key itself is never
 in configuration.
 
+### Coordinator mode (ADR 0009, in progress)
+
+With `"Mode": "Coordinator"` the process has no Docker socket and no slots of its own. It
+plans for the slots its agents report and sends each container operation to the agent of
+that host ([ADR 0009](adr/0009-central-controller-and-host-agents.md)):
+
+```jsonc
+{
+  "Orchestrator": {
+    "Mode": "Coordinator",
+    "Agents": [
+      { "Name": "gh-runner-2", "TokenSha256": "<64 lower-case hex digits>" },
+      { "Name": "github-runner", "TokenSha256": "<64 lower-case hex digits>" }
+    ],
+    "AgentPort": 8080,            // reached only by cloudflared on the coordinator's network
+    "AgentStaleAfter": "00:00:30",
+    "AgentCommandTimeout": "00:00:30"
+    // Owner/Accounts, GitHubApp(s), RunnerLabels and PollInterval as above; no Slots.
+  }
+}
+```
+
+- **Agent API:** `POST /agent/v1/sync` with `Authorization: Bearer <agent token>`. Only the
+  SHA-256 of each token is in the configuration (`printf %s "$token" | sha256sum`). The
+  agent sends its slots, its managed containers and the results of the commands it ran; the
+  answer holds its commands and `pollAfterMilliseconds` (2000). Bodies above 256 KiB are
+  refused, and none is logged: a `start-runner` command holds a JIT configuration.
+- **Commands:** `start-runner` (slot, runner name, labels, JIT configuration; the agent uses
+  its own image and slot limits) and `remove` (a managed container id). A command not picked
+  up within `AgentCommandTimeout` is withdrawn, so it never runs late.
+- **Reports are untrusted:** a report with a container in a slot the agent did not declare,
+  or of a runner whose name belongs to another host, is refused whole (422).
+- **Pool view:** each cycle takes the agents that synced within `AgentStaleAfter`. Their
+  slots are named `<host>/<slot>` and container ids `<host>/<id>`; runner names are
+  `orch-<host>--…` as with peers. A silent host has no slot in the plan, and its runners
+  count toward coverage and `MaxConcurrent` but are never cleaned up.
+- The agent side is [#51](https://github.com/thiagoluga/gh-runners-orchestrator/issues/51);
+  the deployment behind a Cloudflare Tunnel is
+  [#53](https://github.com/thiagoluga/gh-runners-orchestrator/issues/53).
+
 ## Using the pool from a repository
 
 1. Install the GitHub App on the repository.

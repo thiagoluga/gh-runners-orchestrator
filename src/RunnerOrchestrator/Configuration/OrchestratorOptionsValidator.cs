@@ -26,16 +26,6 @@ internal sealed class OrchestratorOptionsValidator : IValidateOptions<Orchestrat
             errors.Add("Orchestrator:RunnerLabels needs at least one non-empty label.");
         }
 
-        if (string.IsNullOrWhiteSpace(options.RunnerImage))
-        {
-            errors.Add("Orchestrator:RunnerImage is required.");
-        }
-
-        if (options.DockerSocketGroupId <= 0)
-        {
-            errors.Add("Orchestrator:DockerSocketGroupId is required (stat -c %g /var/run/docker.sock).");
-        }
-
         ValidateApps(options, errors);
 
         if (options.StatusPort is < 0 or > 65535)
@@ -48,8 +38,15 @@ internal sealed class OrchestratorOptionsValidator : IValidateOptions<Orchestrat
             errors.Add("Orchestrator:StatusHost must be a host name, an address, + or *.");
         }
 
-        ValidateSlots(options.Slots, errors);
-        ValidateHosts(options, errors);
+        if (options.Mode == OrchestratorMode.Coordinator)
+        {
+            ValidateCoordinator(options, errors);
+        }
+        else
+        {
+            ValidateStandalone(options, errors);
+        }
+
         return errors.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(errors);
     }
 
@@ -170,6 +167,78 @@ internal sealed class OrchestratorOptionsValidator : IValidateOptions<Orchestrat
         if (options.TakeOverAfter < options.PollInterval * 2)
         {
             errors.Add("Orchestrator:TakeOverAfter must be at least two poll intervals.");
+        }
+    }
+
+    private static void ValidateStandalone(OrchestratorOptions options, List<string> errors)
+    {
+        if (string.IsNullOrWhiteSpace(options.RunnerImage))
+        {
+            errors.Add("Orchestrator:RunnerImage is required.");
+        }
+
+        if (options.DockerSocketGroupId <= 0)
+        {
+            errors.Add("Orchestrator:DockerSocketGroupId is required (stat -c %g /var/run/docker.sock).");
+        }
+
+        if (options.Agents.Count > 0)
+        {
+            errors.Add("Orchestrator:Agents needs Orchestrator:Mode Coordinator.");
+        }
+
+        ValidateSlots(options.Slots, errors);
+        ValidateHosts(options, errors);
+    }
+
+    /// <summary>A coordinator has no slots or Docker socket of its own: the agents bring them (ADR 0009).</summary>
+    private static void ValidateCoordinator(OrchestratorOptions options, List<string> errors)
+    {
+        if (options.Slots.Count > 0 || options.PoolHosts.Count > 0 || !string.IsNullOrEmpty(options.Host))
+        {
+            errors.Add("A coordinator takes its slots from its agents: leave Orchestrator:Slots, Host and PoolHosts empty.");
+        }
+
+        var agents = options.Agents;
+        if (agents.Count == 0)
+        {
+            errors.Add("Orchestrator:Agents needs at least one agent.");
+        }
+
+        if (agents.Any(a => !PoolHosts.IsValidName(a.Name)))
+        {
+            errors.Add("Orchestrator:Agents names must be 1-16 lower-case letters, digits or single hyphens, starting and ending with a letter or digit.");
+        }
+
+        if (agents.Select(a => a.Name).Distinct(StringComparer.Ordinal).Count() != agents.Count)
+        {
+            errors.Add("Orchestrator:Agents must not repeat a host.");
+        }
+
+        if (agents.Any(a => options.EffectiveAccounts().Any(account => string.Equals(account.Owner, a.Name, StringComparison.OrdinalIgnoreCase))))
+        {
+            errors.Add("Orchestrator:Agents names must differ from account names.");
+        }
+
+        if (agents.Any(a => a.TokenSha256.Length != 64 || !a.TokenSha256.All(char.IsAsciiHexDigitLower))
+            || agents.Select(a => a.TokenSha256).Distinct(StringComparer.Ordinal).Count() != agents.Count)
+        {
+            errors.Add("Every agent needs its own TokenSha256: 64 lower-case hex digits.");
+        }
+
+        if (options.AgentPort is < 1 or > 65535)
+        {
+            errors.Add("Orchestrator:AgentPort must be a TCP port.");
+        }
+
+        if (string.IsNullOrWhiteSpace(options.AgentHost) || options.AgentHost.Any(c => char.IsWhiteSpace(c) || c is '/' or '?' or '#' or '@'))
+        {
+            errors.Add("Orchestrator:AgentHost must be a host name, an address, + or *.");
+        }
+
+        if (options.AgentStaleAfter < TimeSpan.FromSeconds(10) || options.AgentCommandTimeout < TimeSpan.FromSeconds(10))
+        {
+            errors.Add("Orchestrator:AgentStaleAfter and AgentCommandTimeout must be at least 10 seconds.");
         }
     }
 

@@ -519,8 +519,8 @@ public sealed class InstallationRouterTests : IDisposable
         var options = TestOptions.Wrap(_options);
         return new PoolCycle(new PoolBoundaries(runtime, api, _time, new PoolStatus()), new DemandPoller(api, options),
             new RepositoryGuard(api, options, new ListLogger<RepositoryGuard>()),
-            new RunnerLauncher(api, runtime, options, _time, new ListLogger<RunnerLauncher>()),
-            options, _repositories, new ListLogger<PoolCycle>());
+            new RunnerLauncher(api, runtime, new PoolHosts(options), options, _time, new ListLogger<RunnerLauncher>()),
+            new PoolHosts(options), options, _repositories, new ListLogger<PoolCycle>());
     }
 
     private void AddAccount(string owner, long id)

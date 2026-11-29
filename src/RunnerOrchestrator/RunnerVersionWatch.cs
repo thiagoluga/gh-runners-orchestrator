@@ -33,6 +33,12 @@ internal sealed partial class RunnerVersionWatch(
     internal async Task CheckAsync(CancellationToken cancellationToken)
     {
         var image = options.Value.RunnerImage;
+        if (string.IsNullOrEmpty(image))
+        {
+            // A coordinator without a RunnerImage: each agent pins its own (ADR 0009).
+            return;
+        }
+
         if (ImageVersion(image) is not { } configured)
         {
             LogNoVersion(logger, image);

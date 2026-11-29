@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Time.Testing;
 using RunnerOrchestrator.Configuration;
 using RunnerOrchestrator.Docker;
@@ -397,12 +398,18 @@ public sealed class PoolCycleTests
     private PoolCycle Create(OrchestratorOptions? settings = null)
     {
         var options = TestOptions.Wrap(settings ?? TestOptions.Orchestrator());
+        return Create(options, _runtime, new PoolHosts(options));
+    }
+
+    private PoolCycle Create(IOptions<OrchestratorOptions> options, IContainerRuntime runtime, IPoolTopology topology)
+    {
         var time = _time;
         return new PoolCycle(
-            new PoolBoundaries(_runtime, _api, time, Status),
+            new PoolBoundaries(runtime, _api, time, Status),
             new DemandPoller(_api, options),
             new RepositoryGuard(_api, options, new ListLogger<RepositoryGuard>()),
-            new RunnerLauncher(_api, _runtime, options, time, new ListLogger<RunnerLauncher>()),
+            new RunnerLauncher(_api, runtime, topology, options, time, new ListLogger<RunnerLauncher>()),
+            topology,
             options,
             _repositories,
             _logger);
