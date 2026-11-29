@@ -5,7 +5,7 @@
 # git, curl, jq, unzip, gh, pwsh, the Docker CLI with the Compose and Buildx plugins, and a
 # Java runtime for the Sonar scanner.
 # The .NET SDK is not here: setup-dotnet installs the pinned one per job.
-FROM ubuntu:24.04@sha256:2198e4c65076e9cb0b3d695219df667c0e3b0072da64ca3c2648aca17dcecaf5
+FROM ubuntu:24.04@sha256:562111b88caa79c71391c0c4d3c2114a7d5c35915c20561fd893cb1e07929e6b
 
 ARG RUNNER_VERSION=2.338.2
 ARG RUNNER_SHA256=baebf204307bac6193480852732f0aba2ae97b6c5597c244f4d5558390147c40

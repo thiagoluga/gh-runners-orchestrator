@@ -8,7 +8,7 @@ RUN dotnet restore src/RunnerOrchestrator/RunnerOrchestrator.csproj --locked-mod
 COPY src/ src/
 RUN dotnet publish src/RunnerOrchestrator/RunnerOrchestrator.csproj --configuration Release --no-restore --output /app
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0-noble-chiseled@sha256:1b234cef150624fe8cc7d027e8d742c0f03a16aef2484dc469eb8c872167255e
+FROM mcr.microsoft.com/dotnet/runtime:10.0-noble-chiseled@sha256:d7841dcba3234bd757f835cdaf03de1cae42b301e7f19677cd87a7bbc2064b27
 LABEL org.opencontainers.image.source="https://github.com/thiagoluga/gh-runners-orchestrator" \
       org.opencontainers.image.description="Orchestrator of ephemeral GitHub Actions runners" \
       org.opencontainers.image.licenses="MIT"
