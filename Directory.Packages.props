@@ -14,7 +14,7 @@
     <!-- xUnit.net v3; stay on 3.x for VSTest/Coverlet compatibility on SDK 10 (as saas-foundry). -->
     <PackageVersion Include="xunit.v3" Version="3.2.2" />
     <!-- xUnit's VSTest adapter, required by dotnet test and the coverage collector. -->
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
     <!-- Coverage for Sonar. -->
     <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     <!-- Assertions (Apache-2.0 fork of FluentAssertions). -->
