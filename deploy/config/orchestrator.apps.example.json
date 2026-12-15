@@ -6,7 +6,7 @@
       "vm-pool",
       "vm-dev"
     ],
-    "RunnerImage": "ghcr.io/thiagoluga/gh-runners-orchestrator-runner:2.338.2",
+    "RunnerImage": "ghcr.io/thiagoluga/gh-runners-orchestrator-runner:2.339.0",
     "DockerSocket": "/var/run/docker.sock",
     "Slots": [
       {

@@ -66,7 +66,7 @@ One cycle, every `PollInterval`:
     "PollInterval": "00:00:20",
     "IdleRunnerTimeout": "00:10:00",
     "RunnerLabels": [ "vm-pool" ],
-    "RunnerImage": "ghcr.io/thiagoluga/gh-runners-orchestrator-runner:2.338.2",
+    "RunnerImage": "ghcr.io/thiagoluga/gh-runners-orchestrator-runner:2.339.0",
     "DockerSocket": "/var/run/docker.sock",
     "GitHubApp": { "AppId": 0, "PrivateKeyPath": "/run/secrets/github-app.pem" },
     "Slots": [

@@ -36,7 +36,7 @@ No installation token can be used as fallback for another account.
 Non-secret configuration at `~/gh-runners-orchestrator/config/` on `gh-runner-2`:
 
 - `orchestrator.json`: `Owner=thiagoluga`, App ID `5770327`, runner image
-  `ghcr.io/thiagoluga/gh-runners-orchestrator-runner:2.338.2`, labels `vm-pool` and `vm-dev`,
+  `ghcr.io/thiagoluga/gh-runners-orchestrator-runner:2.339.0`, labels `vm-pool` and `vm-dev`,
   polling every 20 seconds, idle timeout 10 minutes.
 - Global slots: `slot-1` cores `0-4`, `slot-2` cores `5-9`, each `16g`; no CPU quota.
 - `repositories.json`: `thiagoluga/runner-pool-sandbox` and
